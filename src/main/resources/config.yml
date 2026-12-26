@@ -1,0 +1,105 @@
+# TrippleDragon — Paper 1.21.4 / Java 21
+# Цвета: &a, &b, &c и т.д. Плейсхолдеры в сообщениях: %player%, %x%, %y%, %z%, %amount%, %time%, %backup%.
+
+settings:
+  normal-world: world
+  debug: false
+
+economy:
+  provider: PlayerPoints
+  egg-instant-value: 5000
+  dragon-head:
+    min: 500
+    max: 1000
+
+egg:
+  storage-days: 7
+  cashout-value-rub: 1500
+  allowed-world: world
+  allowed-container: CHEST
+  manual-cashout-review: true
+
+dragon-event:
+  enabled: true
+  world: world_the_end
+  custom-name: "&5&lДРАКОН ИВЕНТА"
+  base-health: 200.0
+  remove-dragon-on-stop: false
+  health-multiplier: 5.0
+  damage-multiplier: 3.0
+  reward-top-damage: 1
+
+music-disc:
+  enabled: true
+  material: MUSIC_DISC_PIGSTEP
+  display-name: "&5&lПластинка Пробуждения"
+  lore:
+    - "&7Вставь в проигрыватель на спавне."
+    - "&7Через 3 минуты пробудится дракон."
+  dragon-name: "&5&lПробуждённый дракон"
+  summon-delay-seconds: 180
+  health-multiplier: 3.0
+  damage-multiplier: 2.0
+  drops-egg: false
+  drops-dragon-head: true
+  recipe:
+    shape: ["ABA", "CDC", "ABA"]
+    ingredients:
+      A: AMETHYST_SHARD
+      B: ECHO_SHARD
+      C: DIAMOND
+      D: DRAGON_BREATH
+  head:
+    display-name: "&5&lГолова музыкального дракона"
+    lore:
+      - "&7Награда за победу над пробуждённым драконом."
+      - "&7Обмен: случайные 500–1000 кристаллов."
+
+end-reset:
+  enabled: false
+  # Дни месяца; стандартно дважды — 1-го и 15-го числа.
+  days: [1, 15]
+  time: "04:00"
+  close-during-reset: true
+  regenerate-dungeons: true
+  respawn-dragon: true
+  last-run: ""
+
+leaderboard:
+  entries: 10
+
+messages:
+  prefix: "&x&2&C&6&7&5&B&lTrippleMine &8» "
+  general:
+    no-permission: "&cНедостаточно прав."
+  commands:
+    disc-give-usage: "&eИспользование: &f/td disc give <ник>"
+    endreset-usage: "&eИспользование: &f/td endreset now"
+  music:
+    already-playing: "&cВ этом мире уже запущено пробуждение дракона."
+    head-place-blocked: "&cОсобую голову нельзя размещать как блок."
+    started: "&5%player% запустил пластинку. Дракон появится через 3 минуты!"
+    dragon-spawned: "&5Пробуждённый дракон появился!"
+    dragon-defeated: "&aПробуждённый дракон повержен игроком %player%!"
+    disc-received: "&aТы получил пластинку Пробуждения."
+    disc-given: "&aПластинка выдана игроку %player%."
+    no-head: "&cУ тебя нет специальной головы дракона."
+    head-exchanged: "&aГолова обменяна на &e%amount% &aкристаллов."
+  economy:
+    unavailable: "&cPlayerPoints не подключён."
+    failed: "&cНе удалось выполнить обмен. Предмет сохранён."
+  leaderboard:
+    header: "&5&lТоп владельцев яиц Энда:"
+    entry: "&d#%rank% &f%player% &7— &e%count% яиц &8| &7Последний сундук: &f%location%"
+  end-reset:
+    world-missing: "&cМир Энда не найден. Перегенерация отменена."
+    started: "&cНачалась перегенерация Энда. Все игроки перемещены в безопасное место."
+    portal-blocked: "&cЭнд временно закрыт на техническое обновление."
+    completed: "&aЭнд перегенерирован. Резервная копия: &f%backup%"
+    completed-admin: "&aЭнд обновлён. Резервная копия сохранена: &f%backup%"
+    failed: "&cОшибка перегенерации Энда: %error%. Выполнена попытка восстановления."
+
+# PlaceholderAPI:
+# %trippledragon_egg_count%
+# %trippledragon_egg_top_name% / _world / _x / _y / _z / _location%
+# %trippledragon_egg_rank_1_name%, _count%, _location% (и rank_2 ...)

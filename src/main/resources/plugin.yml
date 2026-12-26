@@ -1,0 +1,14 @@
+name: TrippleDragon
+version: '${version}'
+main: net.tripplemine.dragon.TrippleDragonPlugin
+api-version: '1.21'
+softdepend: [PlayerPoints, LuckPerms, PlaceholderAPI]
+commands:
+  trippledragon:
+    description: TrippleDragon main command
+    aliases: [tdragon, td]
+    usage: /td <status|start|stop|top|eggs-top|reload|egg|disc|head|endreset|requests|request>
+permissions:
+  trippledragon.admin:
+    description: Allows administration of TrippleDragon
+    default: op
