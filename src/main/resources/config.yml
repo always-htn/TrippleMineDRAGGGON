@@ -14,6 +14,17 @@ economy:
 
 egg:
   storage-days: 7
+  minimum-removal-hours: 1
+  announcements:
+    enabled: true
+    interval-hours: 3
+    check-seconds: 60
+  item:
+    display-name: "&5&lЯйцо дракона TrippleMine"
+    lore:
+      - "&7Награда за победу в охоте"
+      - "&7Обмен: &e%value% кристаллов"
+      - "&8TrippleDragon"
   cashout-value-rub: 1500
   allowed-world: world
   allowed-container: CHEST
@@ -88,6 +99,13 @@ messages:
   economy:
     unavailable: "&cPlayerPoints не подключён."
     failed: "&cНе удалось выполнить обмен. Предмет сохранён."
+  egg:
+    placed: "&d%player% &f%action%. &7Координаты: &e%location% &8| &7До завершения: &e%time%"
+    timer-started: "&aТаймер хранения яйца запущен. До конца: &e%time%&a."
+    timer-update: "&dЯйцо игрока %player% &7в сундуке (%location%). До завершения таймера: &e%time%&7."
+    removal-locked: "&cЯйцо можно будет забрать через %time%."
+    winner: "&d%player% &7победил! Урон: &f%damage%"
+    no-winner: "&cНикто не нанёс урон — яйцо не выдано."
   leaderboard:
     header: "&5&lТоп владельцев яиц Энда:"
     entry: "&d#%rank% &f%player% &7— &e%count% яиц &8| &7Последний сундук: &f%location%"
