@@ -32,6 +32,7 @@ import org.bukkit.event.inventory.InventoryMoveItemEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -56,6 +57,8 @@ public final class TrippleDragonPlugin extends JavaPlugin implements Listener {
     private BossBar dragonBar;
     private int bossBarTask = -1;
     private TrippleDragonFeatures features;
+    private BukkitTask eggAnnouncementTask;
+    private final Map<String, Long> eggAnnouncementSteps = new HashMap<>();
 
     public record EggRecord(UUID owner, String world, int x, int y, int z, long storedAt) {}
 
@@ -65,6 +68,7 @@ public final class TrippleDragonPlugin extends JavaPlugin implements Listener {
         eggIdKey = new NamespacedKey(this, "egg_id");
         saveDefaultConfig();
         loadEggRecords();
+        startEggAnnouncementTask();
         loadRequests();
         hookPlayerPoints();
         Bukkit.getPluginManager().registerEvents(this, this);
@@ -84,6 +88,7 @@ public final class TrippleDragonPlugin extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (features != null) features.disable();
+        if (eggAnnouncementTask != null) eggAnnouncementTask.cancel();
         removeActiveDragon();
         if (bossBarTask != -1) Bukkit.getScheduler().cancelTask(bossBarTask);
         if (dragonBar != null) dragonBar.removeAll();
@@ -247,7 +252,7 @@ public final class TrippleDragonPlugin extends JavaPlugin implements Listener {
             return true;
         }
         switch (args[0].toLowerCase()) {
-            case "reload" -> { reloadConfig(); hookPlayerPoints(); if (features != null) features.reload(); sender.sendMessage(msg("§aКонфигурация перезагружена.")); }
+            case "reload" -> { reloadConfig(); hookPlayerPoints(); startEggAnnouncementTask(); if (features != null) features.reload(); sender.sendMessage(msg("§aКонфигурация перезагружена.")); }
             case "start" -> startEvent(sender);
             case "stop" -> stopEvent(sender, true);
             case "top" -> sendTop(sender);
@@ -404,8 +409,14 @@ public final class TrippleDragonPlugin extends JavaPlugin implements Listener {
     }
     private ItemStack createDragonEgg() {
         ItemStack item=new ItemStack(org.bukkit.Material.DRAGON_EGG);ItemMeta m=item.getItemMeta();
-        m.setDisplayName("§5§lЯйцо дракона TrippleMine");
-        m.setLore(List.of("§7Награда за победу в охоте","§7Обмен: §e"+getConfig().getInt("economy.egg-instant-value",5000)+" кристаллов","§8TrippleDragon"));
+        m.setDisplayName(org.bukkit.ChatColor.translateAlternateColorCodes('&',
+                getConfig().getString("egg.item.display-name", "&5&lЯйцо дракона TrippleMine")));
+        List<String> lore = getConfig().getStringList("egg.item.lore");
+        if (lore.isEmpty()) lore = List.of("&7Награда за победу в охоте", "&7Обмен: &e%value% кристаллов", "&8TrippleDragon");
+        List<String> coloredLore = new ArrayList<>();
+        for (String line : lore) coloredLore.add(org.bukkit.ChatColor.translateAlternateColorCodes('&',
+                line.replace("%value%", String.valueOf(getConfig().getInt("economy.egg-instant-value", 5000)))));
+        m.setLore(coloredLore);
         m.getPersistentDataContainer().set(eggKey,PersistentDataType.BYTE,(byte)1);
         m.getPersistentDataContainer().set(eggIdKey,PersistentDataType.STRING,UUID.randomUUID().toString());
         item.setItemMeta(m);return item;
@@ -457,6 +468,16 @@ public final class TrippleDragonPlugin extends JavaPlugin implements Listener {
 
         // Taking an egg from its registered chest always invalidates the old 7-day timer.
         if (clicked == top && isEgg(current) && permitted) {
+            String id = eggId(current);
+            EggRecord record = id == null ? null : storedEggs.get(id);
+            long minimumMs = Math.max(0L, getConfig().getLong("egg.minimum-removal-hours", 1L)) * 3600000L;
+            if (record != null && System.currentTimeMillis() - record.storedAt() < minimumMs) {
+                e.setCancelled(true);
+                long left = minimumMs - (System.currentTimeMillis() - record.storedAt());
+                denyEgg(player, getConfig().getString("messages.egg.removal-locked", "&cЯйцо можно будет забрать через %time%.")
+                        .replace("%time%", formatTime(left)));
+                return;
+            }
             ItemStack moved = current.clone();
             Bukkit.getScheduler().runTask(this, () -> resetStoredEgg(moved));
             return;
@@ -537,10 +558,35 @@ public final class TrippleDragonPlugin extends JavaPlugin implements Listener {
             for (Player online : Bukkit.getOnlinePlayers()) {
                 online.playSound(online.getLocation(), org.bukkit.Sound.BLOCK_ANVIL_LAND, 1.0f, 1.0f);
             }
-            owner.sendMessage(msg("§aТаймер хранения запущен заново на §e"
-                    + getConfig().getLong("egg.storage-days", 7) + " дней§a."));
+            owner.sendMessage(message("messages.egg.timer-started", Map.of("time",
+                    formatTime(getConfig().getLong("egg.storage-days", 7) * 86400000L))));
         }
         if (changed) saveEggRecords();
+    }
+
+    private void startEggAnnouncementTask() {
+        if (eggAnnouncementTask != null) eggAnnouncementTask.cancel();
+        if (!getConfig().getBoolean("egg.announcements.enabled", true)) return;
+        long checkSeconds = Math.max(30L, getConfig().getLong("egg.announcements.check-seconds", 60L));
+        eggAnnouncementTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            long now = System.currentTimeMillis();
+            long interval = Math.max(1L, getConfig().getLong("egg.announcements.interval-hours", 3L)) * 3600000L;
+            long total = Math.max(1L, getConfig().getLong("egg.storage-days", 7L)) * 86400000L;
+            for (Map.Entry<String, EggRecord> entry : new ArrayList<>(storedEggs.entrySet())) {
+                long elapsed = now - entry.getValue().storedAt();
+                if (elapsed < interval) continue;
+                long step = elapsed / interval;
+                long previous = eggAnnouncementSteps.getOrDefault(entry.getKey(), 0L);
+                if (step <= previous) continue;
+                eggAnnouncementSteps.put(entry.getKey(), step);
+                long left = Math.max(0L, total - elapsed);
+                EggRecord record = entry.getValue();
+                String location = record.world() + " " + record.x() + ", " + record.y() + ", " + record.z();
+                Bukkit.broadcastMessage(message("messages.egg.timer-update", Map.of(
+                        "player", getStoredEggOwnerName(record), "time", formatTime(left),
+                        "location", location, "elapsed", formatTime(elapsed))));
+            }
+        }, 20L, checkSeconds * 20L);
     }
 
     private String msg(String text) {
